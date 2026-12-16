@@ -40,6 +40,8 @@ p{margin:0;color:#c7d6ee;font-size:14px;max-width:340px;line-height:1.5}
 .btn{margin-top:8px;height:44px;padding:0 20px;border-radius:12px;border:0;background:#2563eb;color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 8px 20px -8px #2563eb}
 .btn.ghost{background:rgba(255,255,255,.12);box-shadow:none}
 .msg{display:none}.msg.show{display:block}
+.direct{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;display:none;height:36px;padding:0 14px;border-radius:99px;border:0;background:rgba(15,23,42,.82);color:#fff;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 10px 24px -10px rgba(0,0,0,.6);animation:rise .4s var(--ease) both}
+.direct.show{display:block}
 .install{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:10;display:none;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:16px;background:#fff;color:#0f172a;box-shadow:0 20px 50px -16px rgba(0,0,0,.5);animation:rise .5s var(--ease) both;max-width:520px;margin:0 auto}
 .install.show{display:flex}
 .install img{width:42px;height:42px;border-radius:12px;flex:none}
@@ -60,6 +62,7 @@ p{margin:0;color:#c7d6ee;font-size:14px;max-width:340px;line-height:1.5}
     <div class="msg" id="retryBox"><button class="btn" onclick="load()">Coba lagi</button></div>
   </div>
 </div>
+<button class="direct" id="direct" onclick="location.href=URL_APP">Tidak muncul? Buka langsung</button>
 <iframe id="app" title="Monitoring Pekerjaan" allow="clipboard-write"></iframe>
 
 <div class="install" id="install" role="dialog" aria-label="Pasang aplikasi">
@@ -85,8 +88,12 @@ function load() {
   showState('Memuat data…', false);
   const f = $('app'); f.classList.remove('ready');
   clearTimeout(timer);
-  timer = setTimeout(() => showState('Memuat lebih lama dari biasanya…', true), 25000);
-  f.onload = () => { clearTimeout(timer); f.classList.add('ready'); setTimeout(() => $('splash').classList.add('hide'), 250); };
+  timer = setTimeout(() => (showState('Memuat lebih lama dari biasanya…', true), $('direct').classList.add('show')), 25000);
+  f.onload = () => {
+    clearTimeout(timer); f.classList.add('ready'); setTimeout(() => $('splash').classList.add('hide'), 250);
+    // Isi iframe lintas domain tidak dapat diperiksa; tampilkan jalan pintas sebentar bila halaman ditolak.
+    $('direct').classList.add('show'); setTimeout(() => $('direct').classList.remove('show'), 12000);
+  };
   f.src = URL_APP;
 }
 window.addEventListener('online', () => { if (!$('app').classList.contains('ready')) load(); });
