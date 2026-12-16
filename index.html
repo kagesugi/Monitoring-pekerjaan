@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Monitoring Pekerjaan</title>
+<meta name="description" content="Monitoring pekerjaan SLO PT Pelita Hati SLO">
+<meta name="theme-color" content="#0a1a33">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Monitoring">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0a1a33;color:#fff;font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+#app{position:fixed;inset:0;width:100%;height:100%;border:0;background:#f4f6fb;opacity:0;transition:opacity .5s var(--ease)}
+#app.ready{opacity:1}
+.splash{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:radial-gradient(120% 70% at 50% 0%,#1d4fb0 0%,transparent 60%),linear-gradient(160deg,#0a1a33,#12315f 60%,#0a1a33);transition:opacity .5s var(--ease),visibility .5s;z-index:5}
+.splash.hide{opacity:0;visibility:hidden}
+.blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:.45;animation:float 16s ease-in-out infinite}
+.b1{width:320px;height:320px;background:#3b82f6;top:-120px;right:-80px}.b2{width:260px;height:260px;background:#8b5cf6;bottom:-120px;left:-60px;animation-delay:-6s;opacity:.3}
+@keyframes float{0%,100%{transform:translate(0,0)}50%{transform:translate(30px,24px)}}
+.in{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;animation:rise .7s var(--ease) both}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.logo{width:104px;height:104px;border-radius:50%;background:#fff;padding:0;overflow:hidden;box-shadow:0 18px 40px -12px rgba(0,0,0,.6);animation:pulse 2.2s ease-in-out infinite}
+.logo img{width:100%;height:100%;display:block;border-radius:50%}
+@keyframes pulse{0%,100%{box-shadow:0 18px 40px -12px rgba(0,0,0,.6),0 0 0 0 rgba(147,197,253,.45)}50%{box-shadow:0 18px 40px -12px rgba(0,0,0,.6),0 0 0 16px rgba(147,197,253,0)}}
+h1{margin:10px 0 0;font-size:26px;font-weight:800;letter-spacing:-.03em}
+p{margin:0;color:#c7d6ee;font-size:14px;max-width:340px;line-height:1.5}
+.bar{width:180px;height:5px;border-radius:9px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:10px}
+.bar b{display:block;height:100%;width:40%;border-radius:9px;background:linear-gradient(90deg,#93c5fd,#c4b5fd);animation:load 1.3s ease-in-out infinite}
+@keyframes load{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+.btn{margin-top:8px;height:44px;padding:0 20px;border-radius:12px;border:0;background:#2563eb;color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 8px 20px -8px #2563eb}
+.btn.ghost{background:rgba(255,255,255,.12);box-shadow:none}
+.msg{display:none}.msg.show{display:block}
+.install{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:10;display:none;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:16px;background:#fff;color:#0f172a;box-shadow:0 20px 50px -16px rgba(0,0,0,.5);animation:rise .5s var(--ease) both;max-width:520px;margin:0 auto}
+.install.show{display:flex}
+.install img{width:42px;height:42px;border-radius:12px;flex:none}
+.install b{display:block;font-size:14px}.install span{font-size:12.5px;color:#64748b}
+.install .btn{margin:0 0 0 auto;height:38px;padding:0 14px;font-size:13px;flex:none}
+.install .x{border:0;background:none;color:#94a3b8;font-size:20px;cursor:pointer;padding:0 4px;flex:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="splash" id="splash">
+  <div class="blob b1"></div><div class="blob b2"></div>
+  <div class="in">
+    <div class="logo"><img src="icons/icon-192.png" alt="Logo PT Pelita Hati SLO"></div>
+    <h1>Monitoring Pekerjaan</h1>
+    <p id="status">PT Pelita Hati SLO</p>
+    <div class="bar" id="bar"><b></b></div>
+    <div class="msg" id="retryBox"><button class="btn" onclick="load()">Coba lagi</button></div>
+  </div>
+</div>
+<iframe id="app" title="Monitoring Pekerjaan" allow="clipboard-write"></iframe>
+
+<div class="install" id="install" role="dialog" aria-label="Pasang aplikasi">
+  <img src="icons/icon-192.png" alt="">
+  <div><b>Pasang Monitoring Pekerjaan</b><span id="installText">Buka lebih cepat dari layar utama.</span></div>
+  <button class="btn" id="installBtn">Pasang</button>
+  <button class="x" onclick="hideInstall(true)" aria-label="Tutup">×</button>
+</div>
+
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const URL_APP = ((window.APP_CONFIG || {}).EXEC_URL || '').trim();
+let timer = null;
+
+function showState(text, retry) {
+  $('splash').classList.remove('hide'); $('status').textContent = text;
+  $('bar').style.display = retry ? 'none' : ''; $('retryBox').classList.toggle('show', !!retry);
+}
+function load() {
+  if (!URL_APP) return showState('Aplikasi belum dikonfigurasi. Isi EXEC_URL di config.js dengan URL web app (/exec).', false), ($('bar').style.display = 'none');
+  if (!navigator.onLine) return showState('Tidak ada koneksi internet. Periksa jaringan lalu coba lagi.', true);
+  showState('Memuat data…', false);
+  const f = $('app'); f.classList.remove('ready');
+  clearTimeout(timer);
+  timer = setTimeout(() => showState('Memuat lebih lama dari biasanya…', true), 25000);
+  f.onload = () => { clearTimeout(timer); f.classList.add('ready'); setTimeout(() => $('splash').classList.add('hide'), 250); };
+  f.src = URL_APP;
+}
+window.addEventListener('online', () => { if (!$('app').classList.contains('ready')) load(); });
+load();
+
+/* ---------- Pasang aplikasi ---------- */
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+let deferred = null;
+function hideInstall(remember) { $('install').classList.remove('show'); if (remember) try { localStorage.setItem('mp_install_hidden', Date.now()); } catch (e) {} }
+function recentlyHidden() { try { return Date.now() - Number(localStorage.getItem('mp_install_hidden') || 0) < 7 * 864e5; } catch (e) { return false; } }
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); deferred = e;
+  if (!standalone && !recentlyHidden()) setTimeout(() => $('install').classList.add('show'), 2500);
+});
+$('installBtn').onclick = async () => {
+  if (deferred) { deferred.prompt(); await deferred.userChoice; deferred = null; hideInstall(false); }
+  else hideInstall(true);
+};
+window.addEventListener('appinstalled', () => hideInstall(true));
+// iPhone/iPad (Safari) tidak memiliki tombol pasang otomatis: tampilkan petunjuk.
+if (!standalone && /iphone|ipad|ipod/i.test(navigator.userAgent) && !recentlyHidden()) {
+  $('installText').textContent = 'Ketuk tombol Bagikan lalu "Tambah ke Layar Utama".';
+  $('installBtn').textContent = 'Oke';
+  setTimeout(() => $('install').classList.add('show'), 2500);
+}
+
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>

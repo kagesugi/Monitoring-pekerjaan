@@ -1,1 +1,26 @@
-# Monitoring-pekerjaan
+# Monitoring Pekerjaan — PT Pelita Hati SLO
+
+Aplikasi yang bisa dipasang (diunduh) di HP dan komputer untuk membuka web app **Monitoring Pekerjaan** (Google Apps Script). Repo ini hanya berisi pembungkus aplikasi: halaman pembuka, ikon, manifest, dan service worker. Data dan kode utama tetap berada di Google Sheets dan Apps Script (repo privat).
+
+**Alamat aplikasi:** https://kagesugi.github.io/monitoring-pekerjaan/
+
+## Cara memasang
+- **Android (Chrome):** buka alamat di atas → ketuk **Pasang** pada banner, atau menu ⋮ → **Instal aplikasi** / **Tambahkan ke layar utama**.
+- **iPhone/iPad (Safari):** buka alamat di atas → tombol **Bagikan** → **Tambah ke Layar Utama**.
+- **Komputer (Chrome/Edge):** ikon instal di bilah alamat → **Instal**.
+
+## Isi repo
+| File | Fungsi |
+|---|---|
+| `index.html` | Layar pembuka (logo + animasi) lalu membuka web app layar penuh; banner pasang aplikasi |
+| `config.js` | `EXEC_URL` — URL web app Apps Script (berakhiran `/exec`) |
+| `manifest.webmanifest` | Nama, warna, dan ikon aplikasi untuk instalasi |
+| `sw.js` | Service worker: menyimpan halaman pembuka agar tetap terbuka saat sinyal lemah (data tidak disimpan) |
+| `icons/` | Ikon 192/512, ikon adaptif Android (maskable), ikon iPhone, favicon |
+
+## Pengaturan
+1. Isi `EXEC_URL` di `config.js` dengan URL web app (editor Apps Script → **Deploy → Manage deployments** → URL *Web app*).
+2. Web app Apps Script harus di-deploy dengan **Execute as: Me** dan **Who has access: Anyone**, dan `doGet` mengizinkan ditampilkan di dalam aplikasi ini (`setXFrameOptionsMode(ALLOWALL)`, sudah ada di kode utama).
+3. GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / root**.
+
+URL `/exec` tetap sama setiap kali membuat versi deployment baru, jadi aplikasi yang sudah terpasang otomatis memakai versi terbaru.
