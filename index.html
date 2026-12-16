@@ -40,6 +40,14 @@ p{margin:0;color:#c7d6ee;font-size:14px;max-width:340px;line-height:1.5}
 .btn{margin-top:8px;height:44px;padding:0 20px;border-radius:12px;border:0;background:#2563eb;color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 8px 20px -8px #2563eb}
 .btn.ghost{background:rgba(255,255,255,.12);box-shadow:none}
 .msg{display:none}.msg.show{display:block}
+.setup{display:none;width:min(380px,100%);margin-top:10px;text-align:left;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:18px;backdrop-filter:blur(10px)}
+.setup.show{display:block;animation:rise .5s var(--ease) both}
+.setup label{display:block;font-size:13px;font-weight:700;margin-bottom:8px}
+.setup input{width:100%;height:48px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.95);color:#0f172a;padding:0 14px;font:inherit;font-size:14px;outline:none}
+.setup input:focus{box-shadow:0 0 0 4px rgba(147,197,253,.45)}
+.setup small{display:block;margin-top:8px;color:#c7d6ee;font-size:12px;line-height:1.5}
+.setup .err{min-height:18px;color:#fca5a5;font-size:12.5px;font-weight:700;margin-top:8px}
+.setup .btn{width:100%;margin-top:6px}
 .direct{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;display:none;height:36px;padding:0 14px;border-radius:99px;border:0;background:rgba(15,23,42,.82);color:#fff;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 10px 24px -10px rgba(0,0,0,.6);animation:rise .4s var(--ease) both}
 .direct.show{display:block}
 .install{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:10;display:none;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:16px;background:#fff;color:#0f172a;box-shadow:0 20px 50px -16px rgba(0,0,0,.5);animation:rise .5s var(--ease) both;max-width:520px;margin:0 auto}
@@ -59,7 +67,14 @@ p{margin:0;color:#c7d6ee;font-size:14px;max-width:340px;line-height:1.5}
     <h1>Monitoring Pekerjaan</h1>
     <p id="status">PT Pelita Hati SLO</p>
     <div class="bar" id="bar"><b></b></div>
-    <div class="msg" id="retryBox"><button class="btn" onclick="load()">Coba lagi</button></div>
+    <div class="msg" id="retryBox"><button class="btn" onclick="load()">Coba lagi</button> <button class="btn ghost" onclick="openSetup()">Ganti link</button></div>
+    <form class="setup" id="setup" onsubmit="event.preventDefault();saveSetup()">
+      <label for="execInput">Link Web App (Apps Script)</label>
+      <input id="execInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
+      <small>Salin dari editor Apps Script: Deploy → Manage deployments → URL Web app (berakhiran <b>/exec</b>). Cukup diisi sekali; link disimpan di perangkat ini.</small>
+      <div class="err" id="setupErr"></div>
+      <button class="btn" type="submit">Simpan &amp; Buka</button>
+    </form>
   </div>
 </div>
 <button class="direct" id="direct" onclick="location.href=URL_APP">Tidak muncul? Buka langsung</button>
@@ -75,7 +90,10 @@ p{margin:0;color:#c7d6ee;font-size:14px;max-width:340px;line-height:1.5}
 <script src="config.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const URL_APP = ((window.APP_CONFIG || {}).EXEC_URL || '').trim();
+const KEY = 'mp_exec_url';
+const EXEC_RE = /^https:\/\/script\.google\.com\/(a\/macros\/[^/]+\/|macros\/)s\/[\w-]{20,}\/exec\/?(\?.*)?$/;
+function savedUrl() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+let URL_APP = savedUrl() || ((window.APP_CONFIG || {}).EXEC_URL || '').trim();
 let timer = null;
 
 function showState(text, retry) {
@@ -83,7 +101,8 @@ function showState(text, retry) {
   $('bar').style.display = retry ? 'none' : ''; $('retryBox').classList.toggle('show', !!retry);
 }
 function load() {
-  if (!URL_APP) return showState('Aplikasi belum dikonfigurasi. Isi EXEC_URL di config.js dengan URL web app (/exec).', false), ($('bar').style.display = 'none');
+  if (!URL_APP || new URLSearchParams(location.search).has('setup')) return openSetup();
+  $('setup').classList.remove('show');
   if (!navigator.onLine) return showState('Tidak ada koneksi internet. Periksa jaringan lalu coba lagi.', true);
   showState('Memuat data…', false);
   const f = $('app'); f.classList.remove('ready');
@@ -95,6 +114,22 @@ function load() {
     $('direct').classList.add('show'); setTimeout(() => $('direct').classList.remove('show'), 12000);
   };
   f.src = URL_APP;
+}
+/* ---------- Pengaturan link web app (sekali, seperti Jadwal Tim PHSLO) ---------- */
+function openSetup() {
+  $('splash').classList.remove('hide'); $('app').classList.remove('ready'); $('app').removeAttribute('src');
+  $('status').textContent = 'Masukkan link web app untuk mulai menggunakan aplikasi.';
+  $('bar').style.display = 'none'; $('retryBox').classList.remove('show'); $('direct').classList.remove('show');
+  $('execInput').value = URL_APP; $('setupErr').textContent = ''; $('setup').classList.add('show');
+  setTimeout(() => $('execInput').focus(), 100);
+}
+function saveSetup() {
+  const v = $('execInput').value.trim().replace(/\/dev(\?.*)?$/, '/exec');
+  if (!EXEC_RE.test(v)) { $('setupErr').textContent = 'Link tidak valid. Gunakan URL web app yang berakhiran /exec.'; return; }
+  try { localStorage.setItem(KEY, v); } catch (e) {}
+  URL_APP = v;
+  if (location.search) history.replaceState(null, '', location.pathname);
+  load();
 }
 window.addEventListener('online', () => { if (!$('app').classList.contains('ready')) load(); });
 load();

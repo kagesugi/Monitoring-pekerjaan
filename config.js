@@ -1,8 +1,9 @@
 /**
  * Konfigurasi aplikasi Monitoring Pekerjaan.
- * EXEC_URL: URL web app Apps Script yang berakhiran /exec
- * (editor Apps Script → Deploy → Manage deployments → Web app URL).
+ * EXEC_URL (opsional): URL web app Apps Script berakhiran /exec.
+ * Biarkan kosong: saat pertama dibuka, aplikasi meminta link web app lalu menyimpannya di perangkat
+ * (sama seperti aplikasi Jadwal Tim PHSLO). Ganti link kapan saja dengan membuka …/?setup
  */
 window.APP_CONFIG = {
-  EXEC_URL: 'https://script.google.com/macros/s/AKfycbwXp58z_Cbud3voohOcyKNzdyPCjWUJoRkAdy8d_e18l-RB-NzQlMczOf_dNNsbgCmT/exec'
+  EXEC_URL: ''
 };

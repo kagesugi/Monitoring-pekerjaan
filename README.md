@@ -13,13 +13,13 @@ Aplikasi yang bisa dipasang (diunduh) di HP dan komputer untuk membuka web app *
 | File | Fungsi |
 |---|---|
 | `index.html` | Layar pembuka (logo + animasi) lalu membuka web app layar penuh; banner pasang aplikasi |
-| `config.js` | `EXEC_URL` — URL web app Apps Script (berakhiran `/exec`) |
+| `config.js` | `EXEC_URL` bawaan (kosong: link diminta saat pertama dibuka) |
 | `manifest.webmanifest` | Nama, warna, dan ikon aplikasi untuk instalasi |
 | `sw.js` | Service worker: menyimpan halaman pembuka agar tetap terbuka saat sinyal lemah (data tidak disimpan) |
 | `icons/` | Ikon 192/512, ikon adaptif Android (maskable), ikon iPhone, favicon |
 
 ## Pengaturan
-1. Isi `EXEC_URL` di `config.js` dengan URL web app (editor Apps Script → **Deploy → Manage deployments** → URL *Web app*).
+1. Saat pertama dibuka, aplikasi meminta **Link Web App** (URL Apps Script berakhiran `/exec`, dari **Deploy → Manage deployments**) dan menyimpannya di perangkat — sama seperti aplikasi Jadwal Tim PHSLO. Untuk mengganti link, buka `…/?setup` atau tombol **Ganti link**. (Opsional: isi `EXEC_URL` di `config.js` sebagai bawaan.)
 2. Web app Apps Script harus di-deploy dengan **Execute as: Me** dan **Who has access: Anyone**, dan `doGet` mengizinkan ditampilkan di dalam aplikasi ini (`setXFrameOptionsMode(ALLOWALL)`, sudah ada di kode utama).
 3. GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / root**.
 

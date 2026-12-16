@@ -1,6 +1,6 @@
 /* Service worker: menyimpan halaman pembuka agar aplikasi tetap terbuka saat sinyal lemah.
    Data aplikasi selalu diambil langsung dari Apps Script (tidak disimpan di cache). */
-const CACHE = 'monitoring-pekerjaan-v3';
+const CACHE = 'monitoring-pekerjaan-v4';
 const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/favicon.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
