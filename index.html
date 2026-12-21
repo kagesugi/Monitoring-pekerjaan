@@ -54,6 +54,11 @@ p{margin:0;color:#c7d6ee;font-size:14px;max-width:340px;line-height:1.5}
 .blocked .btn{margin-top:4px}
 .direct{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;display:none;height:36px;padding:0 14px;border-radius:99px;border:0;background:rgba(15,23,42,.82);color:#fff;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 10px 24px -10px rgba(0,0,0,.6);animation:rise .4s var(--ease) both}
 .direct.show{display:block}
+.hintbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:11;display:none;align-items:center;gap:10px;flex-wrap:wrap;max-width:620px;margin:0 auto;padding:10px 10px 10px 14px;border-radius:16px;background:rgba(15,23,42,.94);color:#e2e8f0;font-size:13px;box-shadow:0 20px 50px -16px rgba(0,0,0,.6);backdrop-filter:blur(8px);animation:rise .45s var(--ease) both}
+.hintbar.show{display:flex}
+.hintbar span{flex:1 1 200px}
+.hintbar .btn{margin:0;height:36px;padding:0 14px;font-size:13px}
+.hintbar .x{border:0;background:none;color:#94a3b8;font-size:22px;cursor:pointer;padding:0 4px}
 .install{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:10;display:none;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:16px;background:#fff;color:#0f172a;box-shadow:0 20px 50px -16px rgba(0,0,0,.5);animation:rise .5s var(--ease) both;max-width:520px;margin:0 auto}
 .install.show{display:flex}
 .install img{width:42px;height:42px;border-radius:12px;flex:none}
@@ -88,6 +93,12 @@ p{margin:0;color:#c7d6ee;font-size:14px;max-width:340px;line-height:1.5}
   </div>
 </div>
 <button class="direct" id="direct" onclick="location.href=URL_APP">Tidak muncul? Buka langsung</button>
+<div class="hintbar" id="hintbar" role="status">
+  <span>Halaman tidak tampil atau tertulis <b>"Koneksi diblokir"</b>?</span>
+  <button class="btn" onclick="openDirect()">Buka langsung</button>
+  <button class="btn ghost" onclick="setMode('direct');openDirect()">Selalu langsung</button>
+  <button class="x" onclick="hideHint()" aria-label="Tutup">×</button>
+</div>
 <iframe id="app" title="Monitoring Pekerjaan" allow="clipboard-write"></iframe>
 
 <div class="install" id="install" role="dialog" aria-label="Pasang aplikasi">
@@ -114,14 +125,17 @@ let appReady = false, readyTimer = null;
 window.addEventListener('message', e => {
   if (e.data && e.data.source === 'monitoring-pekerjaan' && e.data.type === 'ready') {
     appReady = true; clearTimeout(readyTimer); clearTimeout(timer);
-    $('app').classList.add('ready'); $('direct').classList.remove('show'); $('blockedBox').classList.remove('show');
+    $('app').classList.add('ready'); $('direct').classList.remove('show'); $('blockedBox').classList.remove('show'); hideHint();
     setTimeout(() => $('splash').classList.add('hide'), 250);
   }
 });
+/* Tanpa sinyal "ready": tetap tampilkan halaman (mungkin web app versi lama yang belum mengirim sinyal)
+   dan beri bilah pilihan kecil di bawah, bukan layar penuh yang menutupi dashboard. */
+function hideHint() { $('hintbar').classList.remove('show'); }
 function showBlocked() {
-  $('app').classList.remove('ready'); $('direct').classList.remove('show');
-  showState('Halaman tidak dapat ditampilkan di dalam aplikasi. Biasanya karena jaringan atau pengaturan DNS di HP memblokirnya. Buka langsung untuk tetap memakai aplikasi.', false);
-  $('bar').style.display = 'none'; $('blockedBox').classList.add('show');
+  $('app').classList.add('ready'); $('direct').classList.remove('show');
+  setTimeout(() => $('splash').classList.add('hide'), 250);
+  $('hintbar').classList.add('show');
 }
 let timer = null;
 
@@ -143,7 +157,7 @@ function load() {
     // Halaman (atau halaman galat) sudah termuat; tunggu sinyal "ready" dari web app.
     if (appReady) return;
     clearTimeout(readyTimer);
-    readyTimer = setTimeout(() => { if (!appReady) showBlocked(); }, 12000);
+    readyTimer = setTimeout(() => { if (!appReady) showBlocked(); }, 8000);
   };
   f.src = URL_APP;
 }
