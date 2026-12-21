@@ -27,3 +27,13 @@ URL `/exec` tetap sama setiap kali membuat versi deployment baru, jadi aplikasi 
 
 ## Bila muncul "Koneksi diblokir … jaringan lokal"
 Chrome memblokir tampilan di dalam aplikasi bila jaringan/DNS mengarahkan alamat Google ke alamat lokal (mis. Private DNS pemblokir iklan, filter operator, VPN). Aplikasi mendeteksinya (web app mengirim sinyal *ready*; bila tidak datang dalam 12 detik) dan menawarkan **Buka langsung** atau **Selalu buka langsung**. Pilihan ini disimpan di perangkat dan dapat diubah lewat `…/?setup`.
+
+## Aplikasi Android (APK)
+Folder `android/` berisi aplikasi Android kecil yang membuka halaman ini layar penuh (WebView): ikon dan layar pembuka berlogo, tombol Kembali, halaman "Tidak ada koneksi", dan link luar (Maps, file) dibuka di aplikasi lain. Dipasang langsung dari file APK (tanpa Play Store).
+
+Membangun ulang (tanpa Gradle):
+```bash
+ANDROID_HOME=/path/android-sdk KEYSTORE=/path/monitoring-pekerjaan.jks KS_PASS=... android/build.sh
+```
+Butuh JDK 17+ dan paket SDK `platforms;android-35` serta `build-tools;35.0.0`. **Keystore dan password tidak disimpan di repo**; gunakan keystore yang sama untuk setiap versi baru (naikkan `versionCode` di `AndroidManifest.xml`) agar aplikasi dapat diperbarui tanpa dihapus.
+
