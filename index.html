@@ -116,7 +116,9 @@ const EXEC_RE = /^https:\/\/script\.google\.com\/(a\/macros\/[^/]+\/|macros\/)s\
 function savedUrl() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
 let URL_APP = savedUrl() || ((window.APP_CONFIG || {}).EXEC_URL || '').trim();
 const MODE_KEY = 'mp_open_mode';
-function getMode() { try { return localStorage.getItem(MODE_KEY) || 'frame'; } catch (e) { return 'frame'; } }
+// Di aplikasi Android (APK) web app selalu dibuka langsung, tanpa frame: lebih cepat dan andal di WebView.
+const IN_APP = /MonitoringPekerjaanApp/.test(navigator.userAgent);
+function getMode() { if (IN_APP) return 'direct'; try { return localStorage.getItem(MODE_KEY) || 'frame'; } catch (e) { return 'frame'; } }
 function setMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) {} }
 function openDirect() { showState('Membuka Monitoring Pekerjaan…', false); location.replace(URL_APP); }
 /* Web app mengirim pesan "ready" saat berhasil dimuat. Bila tidak datang, berarti tampilan di dalam aplikasi
@@ -168,6 +170,7 @@ function openSetup() {
   $('bar').style.display = 'none'; $('retryBox').classList.remove('show'); $('direct').classList.remove('show');
   $('execInput').value = URL_APP; $('setupErr').textContent = ''; $('setup').classList.add('show');
   $('directChk').checked = getMode() === 'direct'; $('blockedBox').classList.remove('show');
+  $('directChk').closest('label').style.display = IN_APP ? 'none' : '';
   setTimeout(() => $('execInput').focus(), 100);
 }
 function saveSetup() {
