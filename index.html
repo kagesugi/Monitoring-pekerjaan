@@ -48,6 +48,10 @@ p{margin:0;color:#c7d6ee;font-size:14px;max-width:340px;line-height:1.5}
 .setup small{display:block;margin-top:8px;color:#c7d6ee;font-size:12px;line-height:1.5}
 .setup .err{min-height:18px;color:#fca5a5;font-size:12.5px;font-weight:700;margin-top:8px}
 .setup .btn{width:100%;margin-top:6px}
+.setup .chk{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:12.5px;font-weight:600;color:#dbe6f7;cursor:pointer}
+.setup .chk input{width:18px;height:18px;flex:none;margin-top:1px;accent-color:#2563eb}
+.blocked{flex-wrap:wrap;justify-content:center;gap:8px}.blocked.show{display:flex}
+.blocked .btn{margin-top:4px}
 .direct{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;display:none;height:36px;padding:0 14px;border-radius:99px;border:0;background:rgba(15,23,42,.82);color:#fff;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 10px 24px -10px rgba(0,0,0,.6);animation:rise .4s var(--ease) both}
 .direct.show{display:block}
 .install{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:10;display:none;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:16px;background:#fff;color:#0f172a;box-shadow:0 20px 50px -16px rgba(0,0,0,.5);animation:rise .5s var(--ease) both;max-width:520px;margin:0 auto}
@@ -68,10 +72,16 @@ p{margin:0;color:#c7d6ee;font-size:14px;max-width:340px;line-height:1.5}
     <p id="status">PT Pelita Hati SLO</p>
     <div class="bar" id="bar"><b></b></div>
     <div class="msg" id="retryBox"><button class="btn" onclick="load()">Coba lagi</button> <button class="btn ghost" onclick="openSetup()">Ganti link</button></div>
+    <div class="msg blocked" id="blockedBox">
+      <button class="btn" onclick="openDirect()">Buka langsung</button>
+      <button class="btn ghost" onclick="setMode('direct');openDirect()">Selalu buka langsung</button>
+      <button class="btn ghost" onclick="load()">Coba lagi</button>
+    </div>
     <form class="setup" id="setup" onsubmit="event.preventDefault();saveSetup()">
       <label for="execInput">Link Web App (Apps Script)</label>
       <input id="execInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
       <small>Salin dari editor Apps Script: Deploy → Manage deployments → URL Web app (berakhiran <b>/exec</b>). Cukup diisi sekali; link disimpan di perangkat ini.</small>
+      <label class="chk"><input type="checkbox" id="directChk"> Selalu buka langsung (pakai bila jaringan memblokir tampilan di dalam aplikasi)</label>
       <div class="err" id="setupErr"></div>
       <button class="btn" type="submit">Simpan &amp; Buka</button>
     </form>
@@ -94,6 +104,25 @@ const KEY = 'mp_exec_url';
 const EXEC_RE = /^https:\/\/script\.google\.com\/(a\/macros\/[^/]+\/|macros\/)s\/[\w-]{20,}\/exec\/?(\?.*)?$/;
 function savedUrl() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
 let URL_APP = savedUrl() || ((window.APP_CONFIG || {}).EXEC_URL || '').trim();
+const MODE_KEY = 'mp_open_mode';
+function getMode() { try { return localStorage.getItem(MODE_KEY) || 'frame'; } catch (e) { return 'frame'; } }
+function setMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) {} }
+function openDirect() { showState('Membuka Monitoring Pekerjaan…', false); location.replace(URL_APP); }
+/* Web app mengirim pesan "ready" saat berhasil dimuat. Bila tidak datang, berarti tampilan di dalam aplikasi
+   diblokir (mis. Chrome "Local Network Access" karena DNS/jaringan) → tawarkan buka langsung. */
+let appReady = false, readyTimer = null;
+window.addEventListener('message', e => {
+  if (e.data && e.data.source === 'monitoring-pekerjaan' && e.data.type === 'ready') {
+    appReady = true; clearTimeout(readyTimer); clearTimeout(timer);
+    $('app').classList.add('ready'); $('direct').classList.remove('show'); $('blockedBox').classList.remove('show');
+    setTimeout(() => $('splash').classList.add('hide'), 250);
+  }
+});
+function showBlocked() {
+  $('app').classList.remove('ready'); $('direct').classList.remove('show');
+  showState('Halaman tidak dapat ditampilkan di dalam aplikasi. Biasanya karena jaringan atau pengaturan DNS di HP memblokirnya. Buka langsung untuk tetap memakai aplikasi.', false);
+  $('bar').style.display = 'none'; $('blockedBox').classList.add('show');
+}
 let timer = null;
 
 function showState(text, retry) {
@@ -104,14 +133,17 @@ function load() {
   if (!URL_APP || new URLSearchParams(location.search).has('setup')) return openSetup();
   $('setup').classList.remove('show');
   if (!navigator.onLine) return showState('Tidak ada koneksi internet. Periksa jaringan lalu coba lagi.', true);
+  if (getMode() === 'direct') return openDirect();
+  $('blockedBox').classList.remove('show'); appReady = false; clearTimeout(readyTimer);
   showState('Memuat data…', false);
   const f = $('app'); f.classList.remove('ready');
   clearTimeout(timer);
   timer = setTimeout(() => (showState('Memuat lebih lama dari biasanya…', true), $('direct').classList.add('show')), 25000);
   f.onload = () => {
-    clearTimeout(timer); f.classList.add('ready'); setTimeout(() => $('splash').classList.add('hide'), 250);
-    // Isi iframe lintas domain tidak dapat diperiksa; tampilkan jalan pintas sebentar bila halaman ditolak.
-    $('direct').classList.add('show'); setTimeout(() => $('direct').classList.remove('show'), 12000);
+    // Halaman (atau halaman galat) sudah termuat; tunggu sinyal "ready" dari web app.
+    if (appReady) return;
+    clearTimeout(readyTimer);
+    readyTimer = setTimeout(() => { if (!appReady) showBlocked(); }, 12000);
   };
   f.src = URL_APP;
 }
@@ -121,12 +153,14 @@ function openSetup() {
   $('status').textContent = 'Masukkan link web app untuk mulai menggunakan aplikasi.';
   $('bar').style.display = 'none'; $('retryBox').classList.remove('show'); $('direct').classList.remove('show');
   $('execInput').value = URL_APP; $('setupErr').textContent = ''; $('setup').classList.add('show');
+  $('directChk').checked = getMode() === 'direct'; $('blockedBox').classList.remove('show');
   setTimeout(() => $('execInput').focus(), 100);
 }
 function saveSetup() {
   const v = $('execInput').value.trim().replace(/\/dev(\?.*)?$/, '/exec');
   if (!EXEC_RE.test(v)) { $('setupErr').textContent = 'Link tidak valid. Gunakan URL web app yang berakhiran /exec.'; return; }
   try { localStorage.setItem(KEY, v); } catch (e) {}
+  setMode($('directChk').checked ? 'direct' : 'frame');
   URL_APP = v;
   if (location.search) history.replaceState(null, '', location.pathname);
   load();

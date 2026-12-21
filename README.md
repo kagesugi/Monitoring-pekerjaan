@@ -24,3 +24,6 @@ Aplikasi yang bisa dipasang (diunduh) di HP dan komputer untuk membuka web app *
 3. GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / root**.
 
 URL `/exec` tetap sama setiap kali membuat versi deployment baru, jadi aplikasi yang sudah terpasang otomatis memakai versi terbaru.
+
+## Bila muncul "Koneksi diblokir … jaringan lokal"
+Chrome memblokir tampilan di dalam aplikasi bila jaringan/DNS mengarahkan alamat Google ke alamat lokal (mis. Private DNS pemblokir iklan, filter operator, VPN). Aplikasi mendeteksinya (web app mengirim sinyal *ready*; bila tidak datang dalam 12 detik) dan menawarkan **Buka langsung** atau **Selalu buka langsung**. Pilihan ini disimpan di perangkat dan dapat diubah lewat `…/?setup`.
