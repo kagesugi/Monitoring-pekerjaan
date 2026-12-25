@@ -10,7 +10,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
+import android.content.pm.PackageManager;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -77,7 +79,7 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " MonitoringPekerjaanApp/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " MonitoringPekerjaanApp/1.1");
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
@@ -99,9 +101,30 @@ public class MainActivity extends Activity {
             }
         });
         web.setDownloadListener((url, ua, cd, mime, len) -> openExternal(Uri.parse(url)));
+        // Halaman pembuka mengirim link web app ke sini agar pengingat latar belakang tahu alamatnya.
+        web.addJavascriptInterface(new Bridge(), "AndroidApp");
+
+        // Pengingat permohonan: izin notifikasi (Android 13+) dan pemeriksaan berkala.
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+        }
+        ReminderJobService.schedule(this);
+        ReminderJobService.runNow(this);
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl(START_URL);
+    }
+
+    /** Dipanggil dari JavaScript halaman pembuka (kagesugi.github.io). */
+    private class Bridge {
+        @JavascriptInterface
+        public void setExecUrl(String url) {
+            if (url == null || !url.matches("^https://script\\.google\\.com/[\\w./-]+/exec/?$")) return;
+            String old = getSharedPreferences(ReminderJobService.PREFS, MODE_PRIVATE).getString(ReminderJobService.KEY_EXEC, "");
+            getSharedPreferences(ReminderJobService.PREFS, MODE_PRIVATE).edit().putString(ReminderJobService.KEY_EXEC, url).apply();
+            if (!url.equals(old)) ReminderJobService.runNow(MainActivity.this);
+        }
     }
 
     private void openExternal(Uri uri) {

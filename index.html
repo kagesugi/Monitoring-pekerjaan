@@ -120,7 +120,9 @@ const MODE_KEY = 'mp_open_mode';
 const IN_APP = /MonitoringPekerjaanApp/.test(navigator.userAgent);
 function getMode() { if (IN_APP) return 'direct'; try { return localStorage.getItem(MODE_KEY) || 'frame'; } catch (e) { return 'frame'; } }
 function setMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) {} }
-function openDirect() { showState('Membuka Monitoring Pekerjaan…', false); location.replace(URL_APP); }
+// Aplikasi Android: simpan link web app di aplikasi agar pengingat (notifikasi) dapat memeriksa data.
+function shareExecUrl() { try { if (window.AndroidApp && URL_APP) window.AndroidApp.setExecUrl(URL_APP); } catch (e) {} }
+function openDirect() { shareExecUrl(); showState('Membuka Monitoring Pekerjaan…', false); location.replace(URL_APP); }
 /* Web app mengirim pesan "ready" saat berhasil dimuat. Bila tidak datang, berarti tampilan di dalam aplikasi
    diblokir (mis. Chrome "Local Network Access" karena DNS/jaringan) → tawarkan buka langsung. */
 let appReady = false, readyTimer = null;

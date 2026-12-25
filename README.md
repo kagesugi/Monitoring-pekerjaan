@@ -31,6 +31,8 @@ Chrome memblokir tampilan di dalam aplikasi bila jaringan/DNS mengarahkan alamat
 ## Aplikasi Android (APK)
 Folder `android/` berisi aplikasi Android kecil yang membuka halaman ini layar penuh (WebView): ikon dan layar pembuka berlogo, tombol Kembali, halaman "Tidak ada koneksi", dan link luar (Maps, file) dibuka di aplikasi lain. Dipasang langsung dari file APK (tanpa Play Store).
 
+Versi 1.1 menambahkan **notifikasi pengingat permohonan**: aplikasi memeriksa `…/exec?api=reminders` kira-kira setiap 3 jam (juga setelah HP dinyalakan ulang) dan memberi notifikasi bila foto uji tinggal ≤ 2 hari lagi (atau sudah lewat) sementara tanggal permohonan belum diisi; satu notifikasi per proyek per hari. Halaman pembuka meneruskan link web app ke aplikasi lewat `window.AndroidApp.setExecUrl`.
+
 Membangun ulang (tanpa Gradle):
 ```bash
 ANDROID_HOME=/path/android-sdk KEYSTORE=/path/monitoring-pekerjaan.jks KS_PASS=... android/build.sh
