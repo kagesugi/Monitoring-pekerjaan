@@ -37,6 +37,7 @@ public class ReminderJobService extends JobService {
     static final String PREFS = "monitoring_app";
     static final String KEY_EXEC = "exec_url";
     static final String KEY_SENT = "sent_keys";
+    static final String KEY_LAST = "last_check";
     static final String CHANNEL = "permohonan";
     static final int JOB_PERIODIC = 1;
     static final int JOB_NOW = 2;
@@ -65,13 +66,51 @@ public class ReminderJobService extends JobService {
     @Override
     public boolean onStartJob(final JobParameters params) {
         new Thread(() -> {
-            try {
-                check(getApplicationContext());
-            } catch (Exception ignored) {
-            }
+            checkAndRecord(getApplicationContext());
             jobFinished(params, false);
         }).start();
         return true;
+    }
+
+    /** Jalankan pemeriksaan dan simpan ringkasan hasil (untuk ditampilkan di Pengaturan). */
+    static String checkAndRecord(Context ctx) {
+        String summary;
+        try {
+            int[] r = check(ctx);
+            summary = r[0] < 0 ? "Link web app belum tersimpan di aplikasi."
+                    : r[0] + " proyek perlu diingatkan, " + r[1] + " notifikasi baru dikirim.";
+        } catch (Exception e) {
+            summary = "Gagal: " + e.getClass().getSimpleName() + (e.getMessage() == null ? "" : " — " + e.getMessage());
+        }
+        String when = new SimpleDateFormat("d MMM yyyy HH:mm", new Locale("id", "ID")).format(new Date());
+        ctx.getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_LAST, when + " · " + summary).apply();
+        return summary;
+    }
+
+    static void ensureChannel(Context ctx) {
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null && Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel ch = new NotificationChannel(CHANNEL, "Pengingat permohonan SLO", NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("Foto uji ≤ 2 hari lagi tetapi tanggal permohonan belum diisi");
+            nm.createNotificationChannel(ch);
+        }
+    }
+
+    static Notification build(Context ctx, String title, String text) {
+        ensureChannel(ctx);
+        PendingIntent open = PendingIntent.getActivity(ctx, 0,
+                new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, CHANNEL) : new Notification.Builder(ctx);
+        b.setSmallIcon(R.drawable.ic_stat_notify)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setColor(0xFF2563EB)
+                .setAutoCancel(true)
+                .setContentIntent(open);
+        if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH);
+        return b.build();
     }
 
     @Override
@@ -79,10 +118,11 @@ public class ReminderJobService extends JobService {
         return true;
     }
 
-    static void check(Context ctx) throws Exception {
+    /** @return {jumlah item, notifikasi baru}; {-1, 0} bila link belum tersimpan. */
+    static int[] check(Context ctx) throws Exception {
         SharedPreferences sp = ctx.getSharedPreferences(PREFS, MODE_PRIVATE);
         String exec = sp.getString(KEY_EXEC, "");
-        if (exec.isEmpty()) return;
+        if (exec.isEmpty()) return new int[]{-1, 0};
 
         HttpURLConnection c = (HttpURLConnection) new URL(exec + (exec.contains("?") ? "&" : "?") + "api=reminders").openConnection();
         c.setInstanceFollowRedirects(true);
@@ -95,24 +135,21 @@ public class ReminderJobService extends JobService {
         } finally {
             c.disconnect();
         }
-        JSONObject res = new JSONObject(sb.toString());
+        String body = sb.toString().trim();
+        if (!body.startsWith("{"))
+            throw new Exception("Web app tidak mengirim data pengingat (Code.gs terbaru belum di-deploy, atau akses bukan Anyone).");
+        JSONObject res = new JSONObject(body);
+        if (!res.optBoolean("ok", false)) throw new Exception(res.optString("error", "data tidak valid"));
         JSONArray items = res.optJSONArray("items");
-        if (items == null) return;
+        if (items == null) return new int[]{0, 0};
 
         String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
         Set<String> sent = new HashSet<>();
         for (String k : sp.getStringSet(KEY_SENT, new HashSet<>())) if (k.startsWith(today)) sent.add(k);
 
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) return;
-        if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel ch = new NotificationChannel(CHANNEL, "Pengingat permohonan SLO", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("Foto uji ≤ 2 hari lagi tetapi tanggal permohonan belum diisi");
-            nm.createNotificationChannel(ch);
-        }
-        PendingIntent open = PendingIntent.getActivity(ctx, 0,
-                new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        if (nm == null) return new int[]{items.length(), 0};
+        int sentNow = 0;
 
         SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         SimpleDateFormat out = new SimpleDateFormat("d MMM yyyy", new Locale("id", "ID"));
@@ -129,18 +166,11 @@ public class ReminderJobService extends JobService {
                 date = it.optString("photoDate");
             }
             String text = it.optString("project") + " — foto uji " + date + " (" + when + "). Tanggal permohonan belum diisi.";
-            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, CHANNEL) : new Notification.Builder(ctx);
-            b.setSmallIcon(R.drawable.ic_stat_notify)
-                    .setContentTitle("Segera ajukan permohonan SLO")
-                    .setContentText(text)
-                    .setStyle(new Notification.BigTextStyle().bigText(text))
-                    .setColor(0xFF2563EB)
-                    .setAutoCancel(true)
-                    .setContentIntent(open);
-            if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH);
-            nm.notify(1000 + it.optInt("row"), b.build());
+            nm.notify(1000 + it.optInt("row"), build(ctx, "Segera ajukan permohonan SLO", text));
             sent.add(key);
+            sentNow++;
         }
         sp.edit().putStringSet(KEY_SENT, sent).apply();
+        return new int[]{items.length(), sentNow};
     }
 }

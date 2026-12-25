@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " MonitoringPekerjaanApp/1.1");
+        s.setUserAgentString(s.getUserAgentString() + " MonitoringPekerjaanApp/1.2");
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
@@ -124,6 +124,47 @@ public class MainActivity extends Activity {
             String old = getSharedPreferences(ReminderJobService.PREFS, MODE_PRIVATE).getString(ReminderJobService.KEY_EXEC, "");
             getSharedPreferences(ReminderJobService.PREFS, MODE_PRIVATE).edit().putString(ReminderJobService.KEY_EXEC, url).apply();
             if (!url.equals(old)) ReminderJobService.runNow(MainActivity.this);
+        }
+
+        /** Status untuk Pengaturan → Notifikasi HP (JSON). */
+        @JavascriptInterface
+        public String status() {
+            android.content.SharedPreferences sp = getSharedPreferences(ReminderJobService.PREFS, MODE_PRIVATE);
+            boolean perm = Build.VERSION.SDK_INT < 33
+                    || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
+            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            boolean enabled = nm == null || nm.areNotificationsEnabled();
+            try {
+                return new org.json.JSONObject()
+                        .put("version", "1.2")
+                        .put("execSaved", !sp.getString(ReminderJobService.KEY_EXEC, "").isEmpty())
+                        .put("permission", perm && enabled)
+                        .put("last", sp.getString(ReminderJobService.KEY_LAST, ""))
+                        .toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        /** Tampilkan notifikasi contoh untuk memastikan HP dapat menerima notifikasi. */
+        @JavascriptInterface
+        public String testNotification() {
+            if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1));
+                return "Izin notifikasi belum diberikan. Izinkan pada dialog yang muncul, lalu coba lagi.";
+            }
+            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm == null) return "Layanan notifikasi tidak tersedia.";
+            nm.notify(999, ReminderJobService.build(MainActivity.this, "Notifikasi uji — Monitoring Pekerjaan",
+                    "Notifikasi berfungsi. Pengingat permohonan SLO akan tampil seperti ini."));
+            return "Notifikasi uji dikirim. Periksa bilah notifikasi HP.";
+        }
+
+        /** Periksa pengingat sekarang (dipanggil di utas latar WebView). */
+        @JavascriptInterface
+        public String checkNow() {
+            return ReminderJobService.checkAndRecord(MainActivity.this);
         }
     }
 
