@@ -22,7 +22,7 @@
 html,body{margin:0;height:100%;background:#0a1a33;color:#fff;font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
 #app{position:fixed;inset:0;width:100%;height:100%;border:0;background:#f4f6fb;opacity:0;transition:opacity .5s var(--ease)}
 #app.ready{opacity:1}
-.splash{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:radial-gradient(120% 70% at 50% 0%,#1d4fb0 0%,transparent 60%),linear-gradient(160deg,#0a1a33,#12315f 60%,#0a1a33);transition:opacity .5s var(--ease),visibility .5s;z-index:5}
+.splash{position:fixed;inset:0;display:grid;place-items:safe center;overflow-y:auto;text-align:center;padding:24px;background:radial-gradient(120% 70% at 50% 0%,#1d4fb0 0%,transparent 60%),linear-gradient(160deg,#0a1a33,#12315f 60%,#0a1a33);transition:opacity .5s var(--ease),visibility .5s;z-index:5}
 .splash.hide{opacity:0;visibility:hidden}
 .blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:.45;animation:float 16s ease-in-out infinite}
 .b1{width:320px;height:320px;background:#3b82f6;top:-120px;right:-80px}.b2{width:260px;height:260px;background:#8b5cf6;bottom:-120px;left:-60px;animation-delay:-6s;opacity:.3}
@@ -48,6 +48,10 @@ p{margin:0;color:#c7d6ee;font-size:14px;max-width:340px;line-height:1.5}
 .setup small{display:block;margin-top:8px;color:#c7d6ee;font-size:12px;line-height:1.5}
 .setup .err{min-height:18px;color:#fca5a5;font-size:12.5px;font-weight:700;margin-top:8px}
 .setup .btn{width:100%;margin-top:6px}
+.notif .nrow{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px dashed rgba(255,255,255,.15);font-size:13px}
+.notif .nrow.col{flex-direction:column;gap:4px}
+.notif .nrow b{font-weight:700}.notif .ok{color:#86efac}.notif .no{color:#fca5a5}
+.notif .nbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.notif .nbtns .btn{flex:1 1 140px;margin:0}
 .setup .chk{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:12.5px;font-weight:600;color:#dbe6f7;cursor:pointer}
 .setup .chk input{width:18px;height:18px;flex:none;margin-top:1px;accent-color:#2563eb}
 .blocked{flex-wrap:wrap;justify-content:center;gap:8px}.blocked.show{display:flex}
@@ -90,6 +94,15 @@ p{margin:0;color:#c7d6ee;font-size:14px;max-width:340px;line-height:1.5}
       <div class="err" id="setupErr"></div>
       <button class="btn" type="submit">Simpan &amp; Buka</button>
     </form>
+    <div class="setup notif" id="notifBox">
+      <label>Notifikasi pengingat permohonan</label>
+      <small>Muncul bila foto uji tinggal ≤ 2 hari lagi dan tanggal permohonan belum diisi. Aplikasi memeriksa sekitar setiap 3 jam.</small>
+      <div class="nrow"><span>Link web app tersimpan</span><b id="nExec">–</b></div>
+      <div class="nrow"><span>Izin notifikasi</span><b id="nPerm">–</b></div>
+      <div class="nrow col"><span>Pemeriksaan terakhir</span><b id="nLast">–</b></div>
+      <div class="nbtns"><button type="button" class="btn ghost" onclick="nTest()">Kirim notifikasi uji</button><button type="button" class="btn" id="nCheck" onclick="nCheckNow()">Periksa sekarang</button></div>
+      <div class="err" id="nMsg" style="color:#bfdbfe"></div>
+    </div>
   </div>
 </div>
 <button class="direct" id="direct" onclick="location.href=URL_APP">Tidak muncul? Buka langsung</button>
@@ -168,12 +181,29 @@ function load() {
 /* ---------- Pengaturan link web app (sekali, seperti Jadwal Tim PHSLO) ---------- */
 function openSetup() {
   $('splash').classList.remove('hide'); $('app').classList.remove('ready'); $('app').removeAttribute('src');
-  $('status').textContent = 'Masukkan link web app untuk mulai menggunakan aplikasi.';
+  $('status').textContent = IN_APP && URL_APP ? 'Pengaturan aplikasi: link web app dan notifikasi.' : 'Masukkan link web app untuk mulai menggunakan aplikasi.';
   $('bar').style.display = 'none'; $('retryBox').classList.remove('show'); $('direct').classList.remove('show');
   $('execInput').value = URL_APP; $('setupErr').textContent = ''; $('setup').classList.add('show');
   $('directChk').checked = getMode() === 'direct'; $('blockedBox').classList.remove('show');
   $('directChk').closest('label').style.display = IN_APP ? 'none' : '';
-  setTimeout(() => $('execInput').focus(), 100);
+  renderNotif();
+  if (!IN_APP) setTimeout(() => $('execInput').focus(), 100);
+}
+/* Notifikasi (hanya di aplikasi Android 1.2+): status, notifikasi uji, periksa sekarang. */
+function renderNotif() {
+  const box = $('notifBox'), A = window.AndroidApp;
+  if (!IN_APP || !A) { box.classList.remove('show'); return; }
+  box.classList.add('show');
+  if (!A.status) { $('nMsg').textContent = 'Perbarui aplikasi ke versi 1.2 untuk memakai pemeriksaan notifikasi.'; return; }
+  shareExecUrl();
+  let st = {}; try { st = JSON.parse(A.status()); } catch (e) {}
+  const yn = (id, v) => { $(id).textContent = v ? 'Ya' : 'Belum'; $(id).className = v ? 'ok' : 'no'; };
+  yn('nExec', st.execSaved); yn('nPerm', st.permission); $('nLast').textContent = st.last || 'Belum pernah diperiksa.';
+}
+function nTest() { try { $('nMsg').textContent = window.AndroidApp.testNotification(); } catch (e) { $('nMsg').textContent = String(e); } setTimeout(renderNotif, 800); }
+function nCheckNow() {
+  const b = $('nCheck'); b.disabled = true; b.textContent = 'Memeriksa…'; $('nMsg').textContent = '';
+  setTimeout(() => { let r = ''; try { r = window.AndroidApp.checkNow(); } catch (e) { r = String(e); } $('nMsg').textContent = r; b.disabled = false; b.textContent = 'Periksa sekarang'; renderNotif(); }, 50);
 }
 function saveSetup() {
   const v = $('execInput').value.trim().replace(/\/dev(\?.*)?$/, '/exec');
